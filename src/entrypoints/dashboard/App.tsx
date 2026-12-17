@@ -1,15 +1,17 @@
-import { FolderOpen } from 'lucide-react';
+import { BookOpen, FolderOpen } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { send } from '../../messaging/bus';
 import type { FsStatus } from '../../messaging/protocol';
 import { parseHandoffReasons } from '../../core/model/handoff';
-import { ErrorBoundary, Logo, StatusBadge } from '../../ui/components';
+import { ErrorBoundary, Logo } from '../../ui/components';
+import { statusTone } from '../../ui/theme';
 import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 import { EvalAutoDock } from './evaluations/EvalAutoDock';
 import { NoticeSearchProvider } from './search/NoticeSearchProvider';
 import { EvaluationDetailPage } from './evaluations/EvaluationDetailPage';
 import { EvaluationsPage } from './evaluations/EvaluationsPage';
 import { GrantPage } from './GrantPage';
+import { HelpPage } from './help/HelpPage';
 import { HomePage } from './HomePage';
 import { MailPreparePage } from './MailPreparePage';
 import { CompareResultPage } from './rfp/CompareResultPage';
@@ -31,6 +33,10 @@ const FOLDER_BADGE = {
   denied: { tone: 'error', text: '접근 거부됨' },
 } as const;
 
+/** 사이드바 아래 줄(저장 폴더, 사용 설명서) 공통 모양. 위 메뉴보다 한 단계 작게 둔다 */
+const FOOT_ROW = 'flex items-center gap-2.5 rounded-ctl px-3 py-2 text-sm transition-colors motion-reduce:transition-none';
+const FOOT_IDLE = 'font-medium text-muted hover:bg-sunken hover:text-ink';
+
 /** 사이드바 아래 저장 폴더 상태. 화면 이동과 창 포커스 때 다시 읽는다. 조회 실패 시 숨긴다. */
 function FolderStatus({ refreshKey }: { refreshKey: string }) {
   const [status, setStatus] = useState<FsStatus | null>(null);
@@ -43,16 +49,15 @@ function FolderStatus({ refreshKey }: { refreshKey: string }) {
   }, [refreshKey]);
   if (!status) return null;
   const b = status.hasRoot ? FOLDER_BADGE[status.permission] : { tone: 'idle', text: '미설정' } as const;
+  const tip = status.hasRoot ? `저장 폴더: ${status.rootName} (${b.text}). 누르면 설정으로 이동` : '저장 폴더 미설정. 누르면 설정으로 이동';
   return (
-    <a href="#/settings?section=storage" title="저장 폴더 설정으로 이동" className="mt-auto block space-y-1.5 border-t border-line px-3 pt-4">
-      <span className="block text-xs font-medium text-muted">저장 폴더</span>
-      {status.hasRoot && (
-        <span className="flex items-center gap-1.5 text-sm text-ink">
-          <FolderOpen className="size-4 shrink-0 text-muted" aria-hidden />
-          <span className="truncate">{status.rootName}</span>
-        </span>
-      )}
-      <StatusBadge status={b.tone}>{b.text}</StatusBadge>
+    <a href="#/settings?section=storage" title={tip} className={`${FOOT_ROW} ${FOOT_IDLE}`}>
+      <FolderOpen className="size-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">저장 폴더</span>
+      <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold ${statusTone[b.tone]}`}>
+        <span aria-hidden className={`size-1.5 rounded-full ${b.tone === 'idle' ? 'border border-current' : 'bg-current'}`} />
+        {b.text}
+      </span>
     </a>
   );
 }
@@ -94,10 +99,17 @@ export function App() {
             </a>
           ))}
         </nav>
-        <FolderStatus refreshKey={hash} />
+        {/* 아래쪽: 저장 폴더 상태와 사용 설명서 링크 */}
+        <div className="mt-auto grid gap-0.5 border-t border-line pt-3">
+          <FolderStatus refreshKey={hash} />
+          <a href="#/help" aria-current={active === 'help' ? 'page' : undefined} className={`${FOOT_ROW} ${active === 'help' ? 'bg-select font-semibold text-ink' : FOOT_IDLE}`}>
+            <BookOpen className="size-4 shrink-0" aria-hidden />
+            사용 설명서
+          </a>
+        </div>
       </aside>
       <main className="min-w-0 flex-1 px-12 pt-10 pb-16">
-        <div className={`mx-auto space-y-6 ${route.page === 'template' || route.page === 'recipients' || route.page === 'notices' ? 'max-w-[90rem]' : route.page === 'evaluation' ? 'max-w-[105rem]' : route.page === 'rfp-compare' ? 'max-w-[92rem]' : 'max-w-[70rem]'}`}>
+        <div className={`mx-auto space-y-6 ${route.page === 'template' || route.page === 'recipients' || route.page === 'notices' ? 'max-w-[90rem]' : route.page === 'evaluation' ? 'max-w-[105rem]' : route.page === 'help' ? 'max-w-[82rem]' : route.page === 'rfp-compare' ? 'max-w-[92rem]' : 'max-w-[70rem]'}`}>
           <ErrorBoundary resetKey={hash}>
           {route.page === 'home' && <HomePage />}
           {route.page === 'notices' && <NoticesPage />}
@@ -112,6 +124,7 @@ export function App() {
           {route.page === 'template' && <TemplateEditor key={route.id} id={route.id} />}
           {route.page === 'mail' && <MailPreparePage key={route.noticeId} noticeId={route.noticeId} from={route.query.from} />}
           {route.page === 'notice' && <NoticeDetailPage key={route.noticeId} noticeId={route.noticeId} tab={route.tab} handoff={parseHandoffReasons(route.query.handoff)} />}
+          {route.page === 'help' && <HelpPage />}
           {route.page === 'settings' && <SettingsPage section={settingsSectionOf(hash)} nonce={hash} />}
           </ErrorBoundary>
         </div>

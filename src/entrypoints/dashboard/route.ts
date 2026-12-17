@@ -1,7 +1,7 @@
 import { isSettingsSection, type SettingsSection } from '../../messaging/protocol';
 import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 
-export type Page = 'home' | 'notices' | 'mails' | 'evaluations' | 'rfp' | 'stats' | 'recipients' | 'templates' | 'settings';
+export type Page = 'home' | 'notices' | 'mails' | 'evaluations' | 'rfp' | 'stats' | 'recipients' | 'templates' | 'settings' | 'help';
 /** 설정 화면에서 열 수 있는 항목. 개발자 진단은 메시지로 여는 일이 없어 SettingsSection에 넣지 않는다. */
 export type SettingsView = SettingsSection | 'diagnostics';
 export const NOTICE_TABS = ['overview', 'files', 'history', 'review'] as const;
@@ -110,6 +110,7 @@ export function parseRoute(hash: string): Route {
   if (hash === '#/stats') return { page: 'stats' };
   if (hash === '#/recipients') return { page: 'recipients' };
   if (hash === '#/templates') return { page: 'templates' };
+  if (hash === '#/help') return { page: 'help' };
   if (hash === '#/settings' || hash.startsWith('#/settings?')) return { page: 'settings' };
   // 예전 진단 메뉴 주소는 설정 > 개발자 진단으로 보낸다.
   if (hash === '#/diagnostics' || hash === '#diagnostics') return { page: 'settings' };
