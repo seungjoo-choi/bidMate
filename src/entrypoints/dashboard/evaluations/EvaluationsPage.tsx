@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cumulative, type Cumulative } from '../../../core/evaluation/analyze';
 import { normalizeBizNo } from '../../../core/evaluation/company';
+import { EVAL_AUTO_OFFER_ENABLED } from '../../../core/evaluation/limits';
 import type { EvalIndexEntry } from '../../../core/types/evaluation';
 import { send } from '../../../messaging/bus';
 import { EmptyState, Select, StatusBadge } from '../../../ui/components';
@@ -46,7 +47,7 @@ export function EvaluationsPage() {
   // 진입 시 우리 회사 참여 공고 중 아직 없는 평가점수가 있으면 오른쪽 아래에서 묻는다(진행은 화면을 옮겨도 이어짐)
   const offered = useRef(false);
   useEffect(() => {
-    if (!list || offered.current) return;
+    if (!EVAL_AUTO_OFFER_ENABLED || !list || offered.current) return;
     offered.current = true;
     void offerEvalAuto(new Set(list.map((e) => e.noticeId)));
   }, [list]);

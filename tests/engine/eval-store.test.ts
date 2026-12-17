@@ -29,7 +29,8 @@ describe('EvalStore', () => {
     expect(got?.firstCollectedAt).toBe('2026-10-01T00:00:00.000Z');
     const idx = await st.loadIndex();
     expect(idx.entries).toHaveLength(1);
-    expect(idx.entries[0]).toMatchObject({ noticeId: ID, judgeKeys: ['J001', 'J002', 'J003', 'J004', 'J005', 'J006', 'J007', 'J008'], hasOfficial: false });
+    expect(idx.entries[0]).toMatchObject({ noticeId: ID, hasOfficial: false });
+    expect(idx.entries[0]).not.toHaveProperty('judgeKeys');
   });
 
   it('index가 없거나 손상되면 스캔으로 재생성하고 crswap은 무시한다', async () => {
@@ -151,5 +152,20 @@ describe('saveEval', () => {
     const x = { ...(raw as EvalRaw), scores: [] };
     await expect(saveEval(mem, { ref: REF, raw: x })).rejects.toMatchObject({ code: 'EVAL_PARSE' });
     expect(mem.files.size).toBe(0);
+  });
+  it('예전 기록의 위원번호(judges[].key, index judgeKeys)는 읽을 때 버리고, 다음 저장 때 index에서도 지운다', async () => {
+    const mem = new MemoryStore();
+    const st = new EvalStore(mem);
+    const rec = mk('2026-10-01T00:00:00.000Z');
+    const old = { ...rec, judges: rec.judges.map((j) => ({ ...j, key: `J00${j.index}` })) };
+    await mem.writeText(`evaluations/${ID}.json`, JSON.stringify(old));
+    await mem.writeText('evaluations/index.json', JSON.stringify({ schemaVersion: 1, generatedAt: '2026-10-01T00:00:00.000Z', entries: [{ noticeId: ID, noticeNo: REF.noticeNo, round: '000', title: '', orgName: '', evalNo: rec.evalNo, status: rec.status, evaluatedAt: null, collectedAt: rec.collectedAt, bidders: [], judgeKeys: ['J001'], hasOfficial: false }] }));
+    const got = await st.get(ID);
+    expect(got?.judges.every((j) => !('key' in j))).toBe(true);
+    expect((await st.getMany()).every((r) => r.judges.every((j) => !('key' in j)))).toBe(true);
+    expect((await st.loadIndex()).entries[0]).not.toHaveProperty('judgeKeys');
+    await st.save(mk('2026-10-19T00:00:00.000Z'));
+    expect(await mem.readText('evaluations/index.json')).not.toContain('judgeKeys');
+    expect(await mem.readText(`evaluations/${ID}.json`)).not.toContain('J001');
   });
 });

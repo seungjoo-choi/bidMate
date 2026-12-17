@@ -10,11 +10,15 @@ const ID_RE = /^R\d{2}[A-Z]{2}\d{8}-\d{3}$/;
 const isPermission = (e: unknown): boolean => (e as { code?: string })?.code === 'NEEDS_FS_PERMISSION' || (e as { code?: string })?.code === 'DISK_FULL';
 const err = (code: string, message: string) => Object.assign(new Error(message), { code });
 
-/** 엔티티 디코딩 이전에 저장된 기록(&#40;주&#41; 등)도 글자로 보이게 읽을 때 되돌린다 */
+/**
+ * 엔티티 디코딩 이전에 저장된 기록(&#40;주&#41; 등)도 글자로 보이게 읽을 때 되돌린다.
+ * 예전 기록에 남은 위원번호(judges[].key)는 읽을 때 버린다. 파일은 다시 가져올 때 번호 없이 덮어쓴다.
+ */
 function decodeRecord(r: EvalRecord): EvalRecord {
   return {
     ...r, title: txt(r.title), orgName: txt(r.orgName),
     bidders: r.bidders.map((b) => ({ ...b, name: txt(b.name) })),
+    judges: r.judges.map((j) => ({ index: j.index, excluded: j.excluded, completed: j.completed })),
     items: r.items.map((i) => ({ ...i, names: i.names.map(txt) })),
   };
 }
@@ -22,7 +26,8 @@ function decodeRecord(r: EvalRecord): EvalRecord {
 function decodeIndex(idx: EvalIndexFile): EvalIndexFile {
   return {
     ...idx,
-    entries: idx.entries.map((e) => ({ ...e, title: txt(e.title), orgName: txt(e.orgName), bidders: e.bidders.map((b) => ({ ...b, name: txt(b.name) })) })),
+    // 예전 index의 judgeKeys(위원번호 목록)는 읽을 때 버린다
+    entries: idx.entries.map(({ judgeKeys: _drop, ...e }: EvalIndexEntry & { judgeKeys?: unknown }) => ({ ...e, title: txt(e.title), orgName: txt(e.orgName), bidders: e.bidders.map((b) => ({ ...b, name: txt(b.name) })) })),
   };
 }
 
@@ -31,7 +36,6 @@ export function entryOf(r: EvalRecord): EvalIndexEntry {
     noticeId: r.noticeId, noticeNo: r.noticeNo, round: r.round, title: r.title, orgName: r.orgName, evalNo: r.evalNo,
     status: r.status, evaluatedAt: r.evaluatedAt, collectedAt: r.collectedAt,
     bidders: r.bidders.map((b) => ({ bizNo: b.bizNo, name: b.name })),
-    judgeKeys: r.judges.map((j) => j.key).filter((k): k is string => !!k),
     hasOfficial: r.official !== null,
   };
 }

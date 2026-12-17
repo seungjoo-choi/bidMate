@@ -1,4 +1,6 @@
 /** 평가 점수 수집의 대기 시간. SW(eval-collector)와 대시보드가 함께 쓴다. */
+/** 평가분석 진입 시 참여 공고를 골라 일괄로 가져오자고 묻는 기능. 비공개 API 이용 범위가 확인될 때까지 끈다(2026-12-17 결정, 수동 단건 조회만 유지). */
+export const EVAL_AUTO_OFFER_ENABLED = false;
 export const EVAL_TAB_LOAD_WAIT_MS = 20_000;
 export const EVAL_RETRY_MS = 700;
 export const EVAL_RETRY_MAX_MS = 15_000;

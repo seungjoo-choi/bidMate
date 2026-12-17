@@ -24,7 +24,7 @@ export function mapEvalRaw(raw: EvalRaw, ref: { noticeNo: string; round?: string
   const judgeOf = new Map<string, number>(); // 지역 변수로만 쓰고 버린다
   const judges: EvalJudge[] = raw.members.map((m, i) => {
     judgeOf.set(m.elmbHashVal, i + 1);
-    return { index: i + 1, key: m.elmbNo, excluded: m.evlExclYn === 'Y', completed: m.evlCmptnYn === 'Y' };
+    return { index: i + 1, excluded: m.evlExclYn === 'Y', completed: m.evlCmptnYn === 'Y' };
   });
 
   const parentNos = new Set(raw.items.map((i) => i.upEvlPritmNo).filter((v): v is string => !!v));

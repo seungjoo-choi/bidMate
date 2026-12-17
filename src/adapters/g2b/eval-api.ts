@@ -6,7 +6,7 @@ export interface EvalRaw {
   open: { evlNo: string | null; epropoEvalYn: string | null; isNego: boolean | null };
   base: { evlNm: string | null; dmstUntyGrpNm: string | null; evlSeNm: string | null; techEvlMthdNm: string | null; techEvlAlptRt: number | null; evlPgstNm: string | null; evlEndDt: string | null; bestLwstScr2ExclYn: string | null; evlUseEvstCnt: number | null } | null;
   targets: Array<{ evlTrgtSqno: number; bzmnRegNo: string; etpsNm: string; prsntnOdr: number | null; evlExclYn: string | null }>;
-  members: Array<{ elmbHashVal: string; elmbNo: string | null; evlExclYn: string | null; evlCmptnYn: string | null }>;
+  members: Array<{ elmbHashVal: string; evlExclYn: string | null; evlCmptnYn: string | null }>;
   items: Array<{ evstNo: string; evlPritmNo: string; upEvlPritmNo: string | null; evlPritmNoDepth1: string | null; evlPritmNoDepth2: string | null; evlPritmNoDepth3: string | null; evlPritmNoDepth4: string | null; evlPritmNmDepth1: string | null; evlPritmNmDepth2: string | null; evlPritmNmDepth3: string | null; evlPritmNmDepth4: string | null; alptScr: number | null; evlPritmRsltApprMthdNm: string | null }>;
   scores: Array<{ evlTrgtSqno: number; elmbHashVal: string; evlPritmNo: string; evlScr: number | null; rvsoEvlHistScr: number | null }>;
 }
@@ -99,7 +99,7 @@ export function pickEvalRaw(r: EvalResponses, capturedAt: ISODate): EvalRaw {
       return seq === null ? [] : [{ evlTrgtSqno: seq, bzmnRegNo: str(t.bzmnRegNo) ?? '', etpsNm: str(t.etpsNm) ?? '', prsntnOdr: num(t.prsntnOdr), evlExclYn: str(t.evlExclYn) }];
     }),
     members: arr(rec(r.members).dlElmbL).map((m) => ({
-      elmbHashVal: str(m.elmbHashVal) ?? '', elmbNo: str(m.elmbNo), evlExclYn: str(m.evlExclYn), evlCmptnYn: str(m.evlCmptnYn),
+      elmbHashVal: str(m.elmbHashVal) ?? '', evlExclYn: str(m.evlExclYn), evlCmptnYn: str(m.evlCmptnYn),
     })),
     items: arr(rec(r.items).dlEvlFlfmtCrstL).flatMap((i) => {
       const no = str(i.evlPritmNo);

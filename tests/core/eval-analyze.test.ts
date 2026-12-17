@@ -12,7 +12,7 @@ function mk(opts: { id?: string; at?: string | null; bidders: number[]; judges: 
     schemaVersion: 1, noticeId: opts.id ?? 'R26BK00000001-000', noticeNo: 'R26BK00000001', round: '000', evalNo: 'E', title: '합성', orgName: '',
     evalKindName: null, techMethodName: null, techWeight: null, excludeBestWorst: null, status: 'final', evaluatedAt: opts.at === undefined ? '2026-02-01 10:00:00' : opts.at,
     bidders: opts.bidders.map((s) => ({ seq: s, bizNo: BIZ[s as 1 | 2 | 3], name: `업체${s}`, order: s, excluded: false })),
-    judges: Array.from({ length: opts.judges }, (_, i) => ({ index: i + 1, key: `K${i + 1}`, excluded: false, completed: true })),
+    judges: Array.from({ length: opts.judges }, (_, i) => ({ index: i + 1, excluded: false, completed: true })),
     items: opts.items.map((n, i) => ({ no: n, parentNo: null, sheetNo: i === 0 ? 'S1' : 'S2', depth: 2, names: [n === 'I1' ? 'A' : 'B', 'x'], maxScore: 10, method: null, leaf: true })),
     scores: opts.scores.map(([b, j, i, s]) => ({ b, j, i, s })),
     official: opts.official ?? null, warnings: [], collectedAt: 't', firstCollectedAt: 't',
@@ -76,7 +76,7 @@ describe('judgeProfiles', () => {
     expect(p.map((x) => x.topSeq)).toEqual([1, 1, 1]);
     expect(p.every((x) => x.agreesWithConsensus)).toBe(true);
     close(p[0]!.ourDelta, 0);
-    expect(p[0]!.key).toBe('K1');
+    expect(p[0]).not.toHaveProperty('key');
   });
   it('우리 회사가 없으면 ourDelta는 null', () => {
     expect(judgeProfiles(main(), '9999999999').every((x) => x.ourDelta === null)).toBe(true);
@@ -143,8 +143,7 @@ describe('cumulative', () => {
       { bizNo: BIZ[3], name: '업체3', met: 2, wins: 0, losses: 0, ties: 2 },
     ]);
     expect(c.itemWeakness.map((w) => [w.name, w.count])).toEqual([['A', 2], ['B', 2]]);
-    expect(c.judges.map((j) => [j.key, j.count])).toEqual([['K1', 2], ['K2', 2], ['K3', 2]]);
-    close(c.judges[0]!.meanBias, -1 / 9);
+    expect(c).not.toHaveProperty('judges'); // 공고 간 위원 누적 집계는 두지 않는다
   });
   it('우리 회사가 없으면 our 값은 null이고 전적은 비어 있다', () => {
     const c = cumulative([a], '9999999999');
@@ -249,7 +248,6 @@ describe('제외 플래그와 경계', () => {
     p.forEach((x) => { close(x.bias, 0); close(x.ourDelta, 0); });
     const out = judgeProfiles(rec, BIZ[1]); // 우리 업체가 제외 대상이면 ourDelta 없음
     expect(out.every((x) => x.ourDelta === null)).toBe(true);
-    close(cumulative([rec], BIZ[2]).judges[1]!.meanBias, 0);
   });
 
   it('모든 위원 점수가 null인 업체는 평균과 순위가 null이고 다른 업체에 영향이 없다', () => {
@@ -274,13 +272,4 @@ describe('제외 플래그와 경계', () => {
     expect(judgeProfiles(rec, null).map((x) => x.agreesWithConsensus)).toEqual([false, false, true]);
   });
 
-  it('cumulative.judges: 점수가 없는 위원은 그 공고의 count에 넣지 않는다', () => {
-    const a = main({ id: 'R26BK00000001-000' });
-    const b = main({ id: 'R26BK00000002-000', scores: MAIN_SCORES.filter(([, j]) => j !== 3) });
-    const c = cumulative([a, b], BIZ[2]);
-    const k3 = c.judges.find((j) => j.key === 'K3')!;
-    expect(k3.count).toBe(1);
-    expect(k3.noticeIds).toEqual(['R26BK00000001-000']);
-    expect(c.judges.find((j) => j.key === 'K1')!.count).toBe(2);
-  });
 });

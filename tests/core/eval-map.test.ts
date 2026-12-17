@@ -33,7 +33,8 @@ describe('mapEvalRaw', () => {
     expect(r.items).toHaveLength(24);
     expect(r.items.every((i) => i.leaf && i.depth === 2)).toBe(true);
     expect(r.judges).toHaveLength(8);
-    expect(r.judges[0]!.key).toBe('J001');
+    expect(r.judges[0]).toEqual({ index: 1, excluded: false, completed: true }); // 위원번호(elmbNo)는 남기지 않는다
+    expect(JSON.stringify(r)).not.toContain('J001');
     expect(r.status).toBe('final');
     expect(r.techWeight).toBe(90);
     expect(r.scores).toHaveLength(384);

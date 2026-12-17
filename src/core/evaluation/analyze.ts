@@ -91,7 +91,7 @@ const uniqueTop = (ranks: Map<number, number | null>): number | null => {
 };
 
 export interface JudgeProfile {
-  index: number; key: string | null;
+  index: number;
   bias: number | null; spread: number | null; topSeq: number | null;
   agreesWithConsensus: boolean | null; ourDelta: number | null;
   /** duel을 주고 우리 회사가 그 안에 있을 때: 이 위원이 준 우리 합계 - 상대 합계 */
@@ -104,7 +104,7 @@ export function judgeProfiles(rec: EvalRecord, ourBizNo: string | null, opts: To
   const our = ourSeqOf(rec, ourBizNo);
   return rec.judges.map((j, ji) => {
     const mine = totals.map((t) => ({ seq: t.seq, v: t.byJudge[ji]!, mean: t.mean })).filter((x) => x.v !== null && !isExcludedBidder(rec, x.seq)); // 제외 업체는 점수가 비정상일 수 있어 성향 계산에서도 뺀다
-    if (mine.length === 0) return { index: j.index, key: j.key, bias: null, spread: null, topSeq: null, agreesWithConsensus: null, ourDelta: null, duelGap: null };
+    if (mine.length === 0) return { index: j.index, bias: null, spread: null, topSeq: null, agreesWithConsensus: null, ourDelta: null, duelGap: null };
     const vs = mine.map((x) => x.v as number);
     const topSeq = uniqueTop(rankOf(mine.map((x) => ({ seq: x.seq, value: x.v }))));
     const ourRow = mine.find((x) => x.seq === our);
@@ -112,7 +112,7 @@ export function judgeProfiles(rec: EvalRecord, ourBizNo: string | null, opts: To
     const rivalV = rival === null ? null : (totals.find((t) => t.seq === rival)?.byJudge[ji] ?? null);
     const ourV = our === null ? null : (totals.find((t) => t.seq === our)?.byJudge[ji] ?? null);
     return {
-      index: j.index, key: j.key,
+      index: j.index,
       bias: avg(mine.map((x) => (x.mean === null ? null : q((x.v as number) - x.mean)))),
       spread: q(Math.max(...vs) - Math.min(...vs)),
       topSeq,
@@ -401,16 +401,14 @@ export interface TimelineEntry {
   ourRank: number | null; ourMean: number | null; topMean: number | null; bidderCount: number; judgeCount: number;
 }
 export interface ItemWeakness { name: string; count: number; meanGapRatio: number | null }
-export interface JudgeAggregate { key: string; count: number; noticeIds: string[]; meanOurDelta: number | null; meanBias: number | null }
 export interface CompetitorRecord { bizNo: string; name: string; met: number; wins: number; losses: number; ties: number }
 export interface Cumulative {
-  timeline: TimelineEntry[]; itemWeakness: ItemWeakness[]; judges: JudgeAggregate[]; competitors: CompetitorRecord[];
+  timeline: TimelineEntry[]; itemWeakness: ItemWeakness[]; competitors: CompetitorRecord[];
 }
 
 export function cumulative(records: EvalRecord[], ourBizNo: string | null): Cumulative {
   const timeline: TimelineEntry[] = [];
   const weak = new Map<string, Array<number | null>>();
-  const judges = new Map<string, { ids: string[]; deltas: Array<number | null>; biases: Array<number | null> }>();
   const comps = new Map<string, CompetitorRecord>();
 
   for (const rec of records) {
@@ -446,15 +444,6 @@ export function cumulative(records: EvalRecord[], ourBizNo: string | null): Cumu
         comps.set(b.bizNo, c);
       }
     }
-
-    for (const p of judgeProfiles(rec, ourBizNo)) {
-      if (!p.key || p.spread === null) continue; // 점수가 하나도 없는 위원은 제외
-      const a = judges.get(p.key) ?? { ids: [], deltas: [], biases: [] };
-      a.ids.push(rec.noticeId);
-      a.deltas.push(p.ourDelta);
-      a.biases.push(p.bias);
-      judges.set(p.key, a);
-    }
   }
 
   timeline.sort((a, b) => (a.evaluatedAt === null ? 1 : 0) - (b.evaluatedAt === null ? 1 : 0)
@@ -463,7 +452,6 @@ export function cumulative(records: EvalRecord[], ourBizNo: string | null): Cumu
     timeline,
     itemWeakness: [...weak].map(([name, r]) => ({ name, count: r.length, meanGapRatio: avg(r) }))
       .sort((a, b) => (a.meanGapRatio === null ? 1 : 0) - (b.meanGapRatio === null ? 1 : 0) || (a.meanGapRatio ?? 0) - (b.meanGapRatio ?? 0)),
-    judges: [...judges].map(([key, a]) => ({ key, count: a.ids.length, noticeIds: a.ids, meanOurDelta: avg(a.deltas), meanBias: avg(a.biases) })),
     competitors: [...comps.values()].sort((a, b) => b.met - a.met || a.bizNo.localeCompare(b.bizNo)),
   };
 }

@@ -63,6 +63,7 @@ describe('fetchEvalRaw', () => {
     if (r.ok) {
       expect(r.raw.targets).toHaveLength(2);
       expect(r.raw.members).toHaveLength(2);
+      expect(r.raw.members[0]).not.toHaveProperty('elmbNo'); // 위원번호는 콘텐츠 스크립트에서 버린다
       expect(r.raw.scores).toEqual([{ evlTrgtSqno: 1, elmbHashVal: 'h1', evlPritmNo: 'I0', evlScr: 9.5, rvsoEvlHistScr: null }]);
       expect(r.raw.base?.techEvlAlptRt).toBe(80);
       expect(r.warnings).toEqual([]);
