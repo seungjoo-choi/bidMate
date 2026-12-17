@@ -210,7 +210,8 @@ function splitStep(message: string): { step?: number; message: string } {
 }
 
 const TAB_STAGE_CODES = new Set(['EVAL_TAB_FAILED', 'EVAL_TAB_TIMEOUT', 'EVAL_CS_UNREACHABLE']);
-const KNOWN_ENDPOINTS: ReadonlySet<string> = new Set(Object.values(EVAL_ENDPOINTS).map((ep) => ep.path));
+// 모듈 최상단에서 EVAL_ENDPOINTS를 읽으면 스토어 빌드(평가 기능 제외)에서도 엔드포인트 문자열이 번들에 남는다. 호출할 때만 읽는다.
+const isKnownEndpoint = (p: string): boolean => Object.values(EVAL_ENDPOINTS).some((ep) => ep.path === p);
 
 /** 실패 기록은 코드·고정 문구·우리 엔드포인트·숫자만 남긴다. 나라장터 ErrorMsg(g2bMsg)와 예외 원문은 버린다. */
 function evalFailureOf(e: unknown, ref: { noticeNo: string; round: string }, meta: FetchMeta, ms: number, trigger?: string): G2bFailureInput {
@@ -223,7 +224,7 @@ function evalFailureOf(e: unknown, ref: { noticeNo: string; round: string }, met
     flow: 'eval', stage: TAB_STAGE_CODES.has(code) ? 'tab' : 'fetch', code, message: evalFailureText(code),
     noticeNo: ref.noticeNo, round: ref.round, ms,
     ...(step !== undefined ? { step } : {}),
-    ...(typeof detail.endpoint === 'string' && KNOWN_ENDPOINTS.has(detail.endpoint) ? { endpoint: detail.endpoint } : {}),
+    ...(typeof detail.endpoint === 'string' && isKnownEndpoint(detail.endpoint) ? { endpoint: detail.endpoint } : {}),
     ...(typeof detail.httpStatus === 'number' ? { httpStatus: detail.httpStatus } : {}),
     ...(meta.tab ? { tab: meta.tab } : {}),
     ...(trigger ? { trigger } : {}),

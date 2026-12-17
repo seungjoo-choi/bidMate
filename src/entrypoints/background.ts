@@ -10,6 +10,7 @@ import { registerResultScheduler } from '../background/result-scheduler';
 import { registerDetailReader } from '../background/detail-reader';
 import { registerG2bFailures } from '../background/g2b-failures';
 import { registerCoordinator } from '../background/job-coordinator';
+import { EVAL_SCORES_ENABLED } from '../core/build-flags';
 import { registerRouter } from '../background/router';
 import { registerSiteRegistry } from '../background/site-registry';
 import { registerNoticeDelete } from '../background/notice-delete';
@@ -30,7 +31,7 @@ export default defineBackground({
     registerSendTrigger();
     registerNaverworksContacts();
     registerDetailReader();
-    registerEvalCollector();
+    if (EVAL_SCORES_ENABLED) registerEvalCollector();
     registerResultScheduler();
     registerOrgRelay();
     registerProcessRelay();

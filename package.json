@@ -1,12 +1,14 @@
 {
   "name": "bidmate",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
+    "build:store": "node scripts/store-build.mjs build",
+    "zip:store": "node scripts/store-build.mjs zip",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "postinstall": "wxt prepare && node scripts/copy-pdfjs-assets.mjs"

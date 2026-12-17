@@ -2,6 +2,7 @@ import { refsConflict } from '../../core/model/job-conflict';
 import { defaultIsVisible, detectDetail, peekNoticeValue, readHtmlFields, readPageTitle, type DetectedDetail } from '../../adapters/g2b/detail-page';
 import { readPageText } from '../../adapters/g2b/detail-text';
 import type { HtmlFields, Job } from '../../core/types/job';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 import { EVAL_COLLECT_UI_TIMEOUT_MS } from '../../core/evaluation/limits';
 import { evalErrorText } from '../../core/evaluation/error-text';
 import { send } from '../../messaging/bus';
@@ -339,6 +340,7 @@ export class PanelController {
 
   /** 평가점수를 가져와 저장하고 평가분석 화면을 연다. 실패 문구는 코드별로 돌려준다. */
   async collectEval(): Promise<{ ok: true } | { ok: false; message: string }> {
+    if (!EVAL_SCORES_ENABLED) return { ok: false, message: '지원하지 않는 기능입니다.' };
     const n = this.state.notice;
     if (!n) return { ok: false, message: '공고를 확인하지 못했습니다.' };
     if (this.state.evalBusy) return { ok: false, message: '이미 평가점수를 가져오는 중입니다.' };

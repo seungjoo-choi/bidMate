@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Card } from '../../../ui/components';
+import { EVAL_SCORES_ENABLED } from '../../../core/build-flags';
 import { CollectTool } from './CollectTool';
 import { EvalProbeTool } from './EvalProbeTool';
 import { G2bFailuresTool } from './G2bFailuresTool';
@@ -8,7 +9,7 @@ import { ResultProbeTool } from './ResultProbeTool';
 
 const TOOLS = [
   { id: 'collect', label: '공고 수집', Tool: CollectTool },
-  { id: 'eval', label: '평가 점수 API', Tool: EvalProbeTool },
+  ...(EVAL_SCORES_ENABLED ? [{ id: 'eval' as const, label: '평가 점수 API', Tool: EvalProbeTool }] : []),
   { id: 'result', label: '낙찰 결과 API', Tool: ResultProbeTool },
   { id: 'org', label: '기관 이력 API', Tool: OrgProbeTool },
   { id: 'failures', label: '실패 기록', Tool: G2bFailuresTool },

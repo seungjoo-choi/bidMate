@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { defaultBaseOf, formulaVerification, priceEvalRateOf, simulate } from '../../../core/pricing/simulate';
 import type { Notice } from '../../../core/types/notice';
+import { EVAL_SCORES_ENABLED } from '../../../core/build-flags';
 import { send } from '../../../messaging/bus';
 import { Card, Field, inputClass, InlineAlert, StatusBadge } from '../../../ui/components';
 import {
@@ -28,6 +29,7 @@ export function PriceSimulatorCard({ notice }: { notice: Notice }) {
 
   useEffect(() => {
     let alive = true;
+    if (!EVAL_SCORES_ENABLED) { setVerify(null); return; }
     send('eval/get-many', {}).then(
       (recs) => { if (alive) setVerify(formulaVerification(recs)); },
       () => { if (alive) setVerify(null); },
@@ -168,7 +170,7 @@ export function PriceSimulatorCard({ notice }: { notice: Notice }) {
           <li>가격점수 = 배점 × 최저투찰가 ÷ 투찰가, 최저가 이하는 만점</li>
           <li>경쟁사는 최저 투찰률에 투찰한다고 가정</li>
           <li>분모는 {baseSource || '직접 입력한 금액'}</li>
-          <li>{verify === undefined ? '공식 검증 중' : verificationText(verify)}</li>
+          {EVAL_SCORES_ENABLED && <li>{verify === undefined ? '공식 검증 중' : verificationText(verify)}</li>}
           {sim && <li>투찰가 1% = {sim.pricePerCut}점</li>}
         </ol>
       </div>

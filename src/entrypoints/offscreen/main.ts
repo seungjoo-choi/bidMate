@@ -39,6 +39,7 @@ import { AiBatch } from '../../engine/ai/ai-batch';
 import { AiRunner } from '../../engine/ai/ai-runner';
 import { getAsks } from '../../engine/search/ask-api';
 import { AskRunner } from '../../engine/search/ask-runner';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 import type { G2bTestResult, NoticeLookup, JobRunPayload, SmokeTestResult } from '../../messaging/protocol';
 
 async function smokeTest(): Promise<SmokeTestResult> {
@@ -210,11 +211,13 @@ listen('job/run', (p) => {
 // 확장 페이지 발신 정책 검증은 SW 릴레이(router.ts)에서 한다. SW를 거치지 않은 직접 발신은 bus.listen이 'offscreen' target에서 거부한다.
 // 나라장터 연동 실패 보고: 기록은 SW가 한다. 응답을 기다리지 않고 실패는 삼킨다.
 const reportG2bFailure = (f: G2bFailureInput): void => { void send('diag/g2b-failure', { failures: [f] }, { target: 'sw', timeoutMs: 5_000 }).catch(() => undefined); };
-listen('eval/save', (p) => saveEval(fileStore, p, { onFailure: reportG2bFailure }), 'offscreen');
-listen('eval/list', async () => (await new EvalStore(fileStore).loadIndex()).entries, 'offscreen');
-listen('eval/get', ({ noticeId }) => new EvalStore(fileStore).get(noticeId), 'offscreen');
-listen('eval/get-many', ({ noticeIds }) => new EvalStore(fileStore).getMany(noticeIds), 'offscreen');
-listen('eval/delete', async ({ noticeId }) => ({ removed: await new EvalStore(fileStore).remove(noticeId) }), 'offscreen');
+if (EVAL_SCORES_ENABLED) {
+  listen('eval/save', (p) => saveEval(fileStore, p, { onFailure: reportG2bFailure }), 'offscreen');
+  listen('eval/list', async () => (await new EvalStore(fileStore).loadIndex()).entries, 'offscreen');
+  listen('eval/get', ({ noticeId }) => new EvalStore(fileStore).get(noticeId), 'offscreen');
+  listen('eval/get-many', ({ noticeIds }) => new EvalStore(fileStore).getMany(noticeIds), 'offscreen');
+  listen('eval/delete', async ({ noticeId }) => ({ removed: await new EvalStore(fileStore).remove(noticeId) }), 'offscreen');
+}
 let resultRun: Promise<ResultRunSummary> | null = null;
 listen('result/run', ({ mode, serviceKey, bizNo }) => {
   // 단일 실행. 실행 중이면 BUSY로 돌려보낸다(SW가 2분 뒤 재시도).

@@ -4,6 +4,7 @@ import { send } from '../../messaging/bus';
 import type { FsStatus } from '../../messaging/protocol';
 import { parseHandoffReasons } from '../../core/model/handoff';
 import { ErrorBoundary, Logo, StatusBadge } from '../../ui/components';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 import { EvalAutoDock } from './evaluations/EvalAutoDock';
 import { NoticeSearchProvider } from './search/NoticeSearchProvider';
 import { EvaluationDetailPage } from './evaluations/EvaluationDetailPage';
@@ -101,11 +102,11 @@ export function App() {
           {route.page === 'home' && <HomePage />}
           {route.page === 'notices' && <NoticesPage />}
           {route.page === 'mails' && <MailsPage tab={route.tab} />}
-          {route.page === 'evaluations' && <EvaluationsPage />}
+          {EVAL_SCORES_ENABLED && route.page === 'evaluations' && <EvaluationsPage />}
           {route.page === 'rfp' && <RfpPage key={`${route.query.next ?? ''}|${route.query.prev ?? ''}`} query={route.query} />}
           {route.page === 'rfp-compare' && <CompareResultPage key={route.compareId} compareId={route.compareId} />}
           {route.page === 'stats' && <StatsPage />}
-          {route.page === 'evaluation' && <EvaluationDetailPage key={route.noticeId} noticeId={route.noticeId} />}
+          {EVAL_SCORES_ENABLED && route.page === 'evaluation' && <EvaluationDetailPage key={route.noticeId} noticeId={route.noticeId} />}
           {route.page === 'recipients' && <RecipientsPage />}
           {route.page === 'templates' && <TemplatesPage />}
           {route.page === 'template' && <TemplateEditor key={route.id} id={route.id} />}
@@ -115,7 +116,7 @@ export function App() {
           </ErrorBoundary>
         </div>
       </main>
-      <EvalAutoDock onEvaluations={route.page === 'evaluations'} />
+      {EVAL_SCORES_ENABLED && <EvalAutoDock onEvaluations={route.page === 'evaluations'} />}
     </div>
     </NoticeSearchProvider>
   );

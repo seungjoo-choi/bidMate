@@ -9,6 +9,7 @@ import { panelView, type PanelView } from './panel-view';
 import { createProgressCard, PROGRESS_TRANSIT_MS, type ProgressCardCallbacks } from '../progress-card/card';
 import type { ProgressPanelView } from '../progress-card/types';
 import { collectProgressView, evalProgressView, settledProgressView } from './progress-card-view';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 
 const CARD_SHADOW = 'var(--bm-card-shadow)';
 const AUTO_COLLAPSE_MS = 6000;
@@ -453,8 +454,8 @@ export function PanelApp({ controller: ctl }: { controller: PanelController }) {
             {view.buttonLabel}
           </button>
         )}
-        {!c && <span className="h-5 w-px bg-slate-200" />}
-        <EvalButton ctl={ctl} busy={st.evalBusy} onError={setEvalError} />
+        {EVAL_SCORES_ENABLED && !c && <span className="h-5 w-px bg-slate-200" />}
+        {EVAL_SCORES_ENABLED && <EvalButton ctl={ctl} busy={st.evalBusy} onError={setEvalError} />}
       </div>
     );
         if (st.orphaned) {

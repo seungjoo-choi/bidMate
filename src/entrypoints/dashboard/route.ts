@@ -1,4 +1,5 @@
 import { isSettingsSection, type SettingsSection } from '../../messaging/protocol';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 
 export type Page = 'home' | 'notices' | 'mails' | 'evaluations' | 'rfp' | 'stats' | 'recipients' | 'templates' | 'settings';
 /** 설정 화면에서 열 수 있는 항목. 개발자 진단은 메시지로 여는 일이 없어 SettingsSection에 넣지 않는다. */
@@ -83,14 +84,14 @@ export function parseRoute(hash: string): Route {
   if (hash.startsWith('#/templates/')) {
     try { return { page: 'template', id: decodeURIComponent(hash.slice('#/templates/'.length)) }; } catch { /* 잘못된 인코딩은 목록으로 */ }
   }
-  if (hash.startsWith('#/evaluations/')) {
+  if (EVAL_SCORES_ENABLED && hash.startsWith('#/evaluations/')) {
     try {
       const noticeId = decodeURIComponent(hash.slice('#/evaluations/'.length));
       if (noticeId) return { page: 'evaluation', noticeId };
     } catch { /* 잘못된 인코딩은 목록으로 */ }
     return { page: 'evaluations' };
   }
-  if (hash === '#/evaluations') return { page: 'evaluations' };
+  if (EVAL_SCORES_ENABLED && hash === '#/evaluations') return { page: 'evaluations' };
   if (hash.startsWith('#/rfp/compare/')) {
     try {
       const compareId = decodeURIComponent(hash.slice('#/rfp/compare/'.length));

@@ -1,13 +1,19 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 
+// 크롬 웹스토어 빌드(scripts/store-build.mjs가 BIDMATE_STORE=1로 실행): 평가점수 기능 제외, 출력 폴더와 zip 이름 분리
+const STORE_BUILD = process.env.BIDMATE_STORE === '1';
+
 export default defineConfig({
   srcDir: 'src',
   outDir: 'dist',
+  ...(STORE_BUILD ? { outDirTemplate: '{{browser}}-mv{{manifestVersion}}-store', zip: { artifactTemplate: '{{name}}-{{packageVersion}}-{{browser}}-store.zip' } } : {}),
   imports: false,
   modules: ['@wxt-dev/module-react'],
   vite: () => ({
     plugins: [tailwindcss()],
+    // src/core/build-flags.ts가 읽는다. 사내 빌드는 빈 문자열
+    define: { 'import.meta.env.WXT_STORE_BUILD': JSON.stringify(STORE_BUILD ? '1' : '') },
   }),
   manifest: {
     name: '비드메이트',

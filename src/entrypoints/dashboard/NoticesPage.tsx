@@ -24,6 +24,7 @@ import { dDayLevel, formatDDay, formatDate, formatDateTime, isDueSoon, isPast } 
 import { AiBatchPanel } from './AiBatchPanel';
 import { FollowMenu, useFollowToggle } from './FollowToggle';
 import { followButton, followHint, type FollowAction, isFollowing, isNoBid, isWon, noticeBadges, resultCell, BADGE_LABEL } from '../../ui/notices/result-view';
+import { EVAL_SCORES_ENABLED } from '../../core/build-flags';
 import { type EvalBatchState, runEvalBatch, selectableForEval } from '../../ui/notices/eval-fetch-view';
 import { PageTitle } from './menu';
 import { SearchButton } from './search/SearchButton';
@@ -98,6 +99,7 @@ export function NoticesPage() {
   useEffect(() => { void load(); }, [load]);
   // 평가점수를 이미 가져온 공고. 못 읽으면 비워 두고 SW가 다시 가져오게 둔다.
   const loadEvalHave = useCallback(async () => {
+    if (!EVAL_SCORES_ENABLED) return;
     try { setEvalHave(new Set((await send('eval/list', undefined)).map((e) => e.noticeId))); } catch { /* 선택 제한만 풀린다 */ }
   }, []);
   useEffect(() => { void loadEvalHave(); }, [loadEvalHave]);
@@ -307,7 +309,7 @@ export function NoticesPage() {
             <Button variant="ghost" className="!h-9 !px-3" onClick={() => { evalCancel.current = true; }}>중단</Button>
           ) : (
             <>
-              {evalBatch.ok > 0 && <Button variant="ghost" className="!h-9 !px-3" onClick={() => { location.hash = '#/evaluations'; }}>평가분석 보기</Button>}
+              {EVAL_SCORES_ENABLED && evalBatch.ok > 0 && <Button variant="ghost" className="!h-9 !px-3" onClick={() => { location.hash = '#/evaluations'; }}>평가분석 보기</Button>}
               <Button variant="ghost" className="!h-9 !px-3" onClick={() => setEvalBatch(null)}>닫기</Button>
             </>
           )}
@@ -348,13 +350,15 @@ export function NoticesPage() {
                 </button>
               </span>
             )}
-            <Button
-              variant="secondary" icon={<Download />} disabled={evalIds.length === 0 || !!evalBatch?.running}
-              title={evalBatch?.running ? '평가점수를 가져오는 중입니다' : '개찰이 끝난 입찰공고만 가져옵니다. 나라장터에 로그인돼 있어야 하며, 한 건씩 차례로 가져옵니다.'}
-              onClick={() => void runEval(evalIds)}
-            >
-              평가점수 가져오기{actionCount(evalIds.length, picked.length)}
-            </Button>
+            {EVAL_SCORES_ENABLED && (
+              <Button
+                variant="secondary" icon={<Download />} disabled={evalIds.length === 0 || !!evalBatch?.running}
+                title={evalBatch?.running ? '평가점수를 가져오는 중입니다' : '개찰이 끝난 입찰공고만 가져옵니다. 나라장터에 로그인돼 있어야 하며, 한 건씩 차례로 가져옵니다.'}
+                onClick={() => void runEval(evalIds)}
+              >
+                평가점수 가져오기{actionCount(evalIds.length, picked.length)}
+              </Button>
+            )}
             <Button
               variant="ai" icon={<ProviderIcon provider={provider} size={14} />} disabled={block?.setup ? false : aiIds.length === 0 || starting || !!block}
               title={block ? block.text : `규칙 분석에서 '확인 필요'로 남은 항목을 AI가 다시 찾아 제안합니다. 값은 확인 탭에서 [적용]해야 바뀝니다.${modeNote ? ` ${modeNote}` : ''}`}

@@ -10,6 +10,7 @@ import { PanelController } from '../ui/g2b-panel/controller';
 import { mountPanel } from '../ui/g2b-panel/mount';
 import '../ui/g2b-panel/style.css';
 import { applyTheme } from '../ui/theme/mode';
+import { EVAL_SCORES_ENABLED } from '../core/build-flags';
 
 // 숨김 탭 진단용: 직전 요청 이후 rAF/타이머가 실제로 도달했는지
 let rafFlag = false;
@@ -61,15 +62,17 @@ export default defineContentScript({
       } catch { /* 진단 생략 */ }
       return { detected, match, html, readyState: document.readyState, diag };
     }, 'content');
-    listen('g2b/eval-fetch', async ({ noticeNo, round, withoutIdHeaders }) => {
-      const r = await fetchEvalRaw({ noticeNo, ...(round ? { round } : {}) }, { fetch: window.fetch.bind(window), ...(withoutIdHeaders ? { withoutIdHeaders } : {}) });
-      if (!r.ok) {
-        // 나라장터 ErrorMsg(g2bMsg)는 실패 기록에 쓰지 않으므로 서비스 워커로 보내지 않는다
-        const { code, message, step, endpoint, httpStatus } = r.error;
-        throw new BusError(code, `[단계 ${step}] ${message}`, undefined, { step, ...(endpoint ? { endpoint } : {}), ...(httpStatus !== undefined ? { httpStatus } : {}) });
-      }
-      return { raw: r.raw, warnings: r.warnings };
-    }, 'content');
+    if (EVAL_SCORES_ENABLED) {
+      listen('g2b/eval-fetch', async ({ noticeNo, round, withoutIdHeaders }) => {
+        const r = await fetchEvalRaw({ noticeNo, ...(round ? { round } : {}) }, { fetch: window.fetch.bind(window), ...(withoutIdHeaders ? { withoutIdHeaders } : {}) });
+        if (!r.ok) {
+          // 나라장터 ErrorMsg(g2bMsg)는 실패 기록에 쓰지 않으므로 서비스 워커로 보내지 않는다
+          const { code, message, step, endpoint, httpStatus } = r.error;
+          throw new BusError(code, `[단계 ${step}] ${message}`, undefined, { step, ...(endpoint ? { endpoint } : {}), ...(httpStatus !== undefined ? { httpStatus } : {}) });
+        }
+        return { raw: r.raw, warnings: r.warnings };
+      }, 'content');
+    }
     listen('g2b/collect', () => controller.collect(), 'content');
     listen('g2b/retry', ({ jobId }) => controller.collect(jobId), 'content');
 

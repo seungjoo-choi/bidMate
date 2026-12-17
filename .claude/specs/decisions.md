@@ -972,3 +972,11 @@ S0 실측(기간 검색): (실측 후 기록) PPSSrch op 성공 여부, keys에 
 | 공식 낙찰정보(stage official) 실패 기록은 그대로 둠 | 공개 OpenAPI라 위원 정보가 없고, 서비스키 오류 문구가 진단에 필요 | 같이 정형화 |
 | 남은 일: 약관 원문(조달청고시 제2026-28호, 현행 정보제공서비스 약관) 확보 → 조달청 서면 질의·실명 노출 알림 → 정식 경로 → 위원별 분석 개방 | 토론 4단계 실행 순서 | — |
 | 실명 잔존 종단 테스트(tests/engine/eval-privacy.test.ts): 응답→CS 메시지→저장 파일·index를 문자열 검색. CS는 g2bMsg를 SW로 보내지 않음. 위원 해시는 점수 조인 때문에 CS 메시지까지만 허용 | 저장·메시지·진단 경로 보장 범위를 테스트로 고정 | — |
+
+## 2026-12-17 크롬 웹스토어 빌드 분리 (0.2.0, 사용자 결정)
+| 결정 | 이유 | 기각 |
+|---|---|---|
+| 스토어 빌드는 `npm run build:store`/`zip:store`(scripts/store-build.mjs가 BIDMATE_STORE=1로 wxt 실행). wxt.config가 `import.meta.env.WXT_STORE_BUILD`를 상수로 심고 출력 폴더 `chrome-mv3-store`, zip `-store.zip`으로 분리 | 외부 배포는 비공개 API 평가점수 제외(허브 토론 결론). 사내 빌드와 산출물이 섞이지 않게 | `wxt --mode store`(WXT가 process.env.NODE_ENV를 mode 이름으로 정의해 React 개발판이 번들됨), `.env.store`(WXT가 NODE_ENV를 덮어써 무효) |
+| 스토어 빌드에서 평가분석 전체 제외: 메뉴·라우트·버튼·패널·진단 도구·CS/SW/offscreen 핸들러를 `EVAL_SCORES_ENABLED`(src/core/build-flags.ts)로 가드 | 공식 합계점수 전용 기능이 없어 부분 제외는 빈 화면이 됨 | 공식 합계점수 기능 신규 개발(Fable 설계 필요, 배포 지연) |
+| 번들 검증: 스토어 산출물에서 평가 엔드포인트 문자열·'g2b/eval-fetch'·'평가분석'·React 개발판 흔적 0건 | 가드가 죽은 코드 제거까지 이어지는지 확인. 모듈 최상단에서 EVAL_ENDPOINTS를 읽으면 남으므로 지연 평가로 바꿈(eval-collector isKnownEndpoint) | — |
+| 네이버웍스 연락처 비공식 API와 나라장터 상세 화면 읽기는 이번 스토어 빌드에 그대로 둠 | 사용자 결정(이번엔 그대로) | 함께 제외 / 허브 별도 논의 |

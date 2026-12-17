@@ -28,6 +28,7 @@ import { SearchButton } from '../search/SearchButton';
 import { useFavorites } from '../../../ui/hooks/useFavorites';
 import { ReannounceCard, WonCard } from './ResultStrip';
 import { followButton, isWon, type FollowAction } from '../../../ui/notices/result-view';
+import { EVAL_SCORES_ENABLED } from '../../../core/build-flags';
 import { evalFetchable } from '../../../ui/notices/eval-fetch-view';
 import { useSettings } from '../../../ui/hooks/useSettings';
 
@@ -67,7 +68,7 @@ export function NoticeDetailPage({ noticeId, tab, handoff }: { noticeId: string;
       setData(d);
       setIndex(list);
       setLoadError(null);
-      void send('eval/list', undefined).then((es) => setEvalHave(es.some((e) => e.noticeId === noticeId))).catch(() => setEvalHave(null));
+      if (EVAL_SCORES_ENABLED) void send('eval/list', undefined).then((es) => setEvalHave(es.some((e) => e.noticeId === noticeId))).catch(() => setEvalHave(null));
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));
     }
@@ -224,8 +225,8 @@ export function NoticeDetailPage({ noticeId, tab, handoff }: { noticeId: string;
           <SearchButton noticeId={noticeId} title={title} />
           <MoreMenu items={[
             ...(hasRfpFile ? [{ key: 'rfp-compare', label: '변경점 비교', icon: <GitCompareArrows />, onSelect: () => { window.location.hash = rfpHash({ next: noticeId }); } }] : []),
-            ...(evalHave ? [{ key: 'eval-view', label: '평가점수 보기', icon: <BarChart3 />, onSelect: () => { window.location.hash = evaluationHash(noticeId); } }] : []),
-            ...(!evalHave && !evalBusy && entry && evalFetchable(entry, new Date()).ok
+            ...(EVAL_SCORES_ENABLED && evalHave ? [{ key: 'eval-view', label: '평가점수 보기', icon: <BarChart3 />, onSelect: () => { window.location.hash = evaluationHash(noticeId); } }] : []),
+            ...(EVAL_SCORES_ENABLED && !evalHave && !evalBusy && entry && evalFetchable(entry, new Date()).ok
               ? [{ key: 'eval-fetch', label: '평가점수 가져오기', icon: <Download />, title: '나라장터에 로그인돼 있어야 합니다', onSelect: () => void fetchEval() }]
               : []),
             { key: 'copy-path', label: '폴더 경로 복사', icon: <ClipboardCopy />, onSelect: () => void copyPath() },
