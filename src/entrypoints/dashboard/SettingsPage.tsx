@@ -1,4 +1,4 @@
-import { Bell, Building2, ClipboardList, FolderOpen, Landmark, Mail, Send, Sparkles, Stethoscope, SunMoon, Tag, type LucideIcon } from 'lucide-react';
+import { Bell, Building2, ChevronRight, ClipboardList, FolderOpen, Landmark, Mail, Send, Sparkles, Stethoscope, SunMoon, Tag, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SettingsSection } from '../../messaging/protocol';
 import { statusTone } from '../../ui/theme';
@@ -207,10 +207,11 @@ function Progress({ done, total, next, onOpen }: { done: number; total: number; 
         ))}
       </div>
       {next ? (
-        <span className="text-muted">
-          필수 준비 {done}/{total} 완료 · 다음{' '}
-          <button type="button" onClick={() => onOpen(next.id)} className="font-semibold text-accent underline underline-offset-2 hover:text-ink">
-            {next.label}
+        <span className="flex items-center gap-2.5 text-muted">
+          필수 준비 {done}/{total} 완료
+          <button type="button" onClick={() => onOpen(next.id)} className="inline-flex items-center gap-1 rounded-full border border-btn-pri-line bg-btn-pri-wash py-1 pr-2 pl-3 text-xs font-semibold text-btn-pri-ink transition-colors hover:bg-btn-pri-line/50 motion-reduce:transition-none">
+            다음: {next.label}
+            <ChevronRight className="size-3.5" aria-hidden />
           </button>
         </span>
       ) : (

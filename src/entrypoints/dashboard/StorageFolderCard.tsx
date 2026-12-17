@@ -1,10 +1,10 @@
-import { FolderOpen, KeyRound, FlaskConical } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { CircleQuestionMark, FlaskConical, FolderOpen, KeyRound, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { loadRootRecord, saveRootHandle } from '../../engine/file-store/idb-handles';
 import { send } from '../../messaging/bus';
 import type { FsStatus, SmokeTestResult } from '../../messaging/protocol';
-import { checkRootPath, ROOT_PATH_KEY, ROOT_PATH_SKIP_KEY, type StoredRootPath } from '../../core/model/root-path';
-import { Button, Card, FormActions, InlineAlert, inputClass, StatusBadge } from '../../ui/components';
+import { Button, Card, FormActions, InlineAlert, StatusBadge } from '../../ui/components';
 
 const PERM_LABEL = { granted: '접근 허용됨', prompt: '재승인 필요', denied: '접근 거부됨' } as const;
 const PERM_STATUS = { granted: 'ok', prompt: 'warn', denied: 'error' } as const;
@@ -17,16 +17,10 @@ export function StorageFolderCard() {
   const [smoke, setSmoke] = useState<SmokeTestResult | null>(null);
   const [handle, setHandle] = useState<FileSystemDirectoryHandle | null>(null);
   const [showGuide, setShowGuide] = useState(false);
-  // 전체 경로(나라장터 패널의 경로 복사용). 저장 폴더 이름이 같을 때만 유효하다
-  const [rootPath, setRootPath] = useState<StoredRootPath | null>(null);
-  const [pathEdit, setPathEdit] = useState<string | null>(null);
-  const [pathError, setPathError] = useState<string | null>(null);
-
   const refresh = useCallback(async () => {
     try {
       setHandle((await loadRootRecord())?.handle ?? null);
       setStatus(await send('fs/status', undefined, { timeoutMs: 30_000 }));
-      setRootPath(((await chrome.storage.local.get(ROOT_PATH_KEY))[ROOT_PATH_KEY] as StoredRootPath | undefined) ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -41,9 +35,6 @@ export function StorageFolderCard() {
       // 선택 창을 문서 폴더에서 연다. 한 번 고른 뒤에는 Chrome이 id별로 마지막 위치를 기억한다.
       const h = await window.showDirectoryPicker({ mode: 'readwrite', id: 'bidmate-root', startIn: 'documents' });
       await saveRootHandle(h);
-      // 폴더가 바뀌면 예전 전체 경로는 맞지 않으므로 지우고, 경로 복사 때 다시 묻게 한다
-      await chrome.storage.local.remove([ROOT_PATH_KEY, ROOT_PATH_SKIP_KEY]);
-      setPathEdit(null);
       await send('fs/root-updated', undefined, { timeoutMs: 30_000 });
       setSmoke(null);
       await refresh();
@@ -82,81 +73,44 @@ export function StorageFolderCard() {
     }
   };
 
-  const savePath = async () => {
-    if (pathEdit === null || !status?.rootName) return;
-    const r = checkRootPath(pathEdit, status.rootName);
-    if (!r.ok) { setPathError(r.reason); return; }
-    const stored = { rootName: status.rootName, path: r.path };
-    await chrome.storage.local.set({ [ROOT_PATH_KEY]: stored });
-    setRootPath(stored);
-    setPathEdit(null);
-  };
-
   const perm = status?.permission;
-  const fullPath = rootPath && rootPath.rootName === status?.rootName ? rootPath.path : null;
-  const isMac = /Mac/i.test(navigator.userAgent);
 
   return (
     <Card
       title="저장 폴더"
-      description={
-        <>
-          공고 파일과 데이터가 저장될 내 컴퓨터의 폴더입니다.{' '}
-          {status?.hasRoot && (
-            <button type="button" aria-expanded={showGuide} onClick={() => setShowGuide((v) => !v)} className="font-medium text-accent underline underline-offset-2 hover:text-ink">
-              폴더 고르는 방법 {showGuide ? '접기' : '보기'}
-            </button>
-          )}
-        </>
-      }
+      description="공고 파일과 데이터가 저장될 내 컴퓨터의 폴더입니다."
       action={
-        <Button variant="secondary" icon={<FolderOpen />} loading={busy === 'pick'} onClick={pick}>
-          폴더 선택
-        </Button>
+        <div className="flex items-center gap-2">
+          {status?.hasRoot && (
+            <Button variant="secondary" icon={<CircleQuestionMark />} onClick={() => setShowGuide(true)}>
+              고르는 방법
+            </Button>
+          )}
+          <Button variant="secondary" icon={<FolderOpen />} loading={busy === 'pick'} onClick={pick}>
+            폴더 선택
+          </Button>
+        </div>
       }
     >
-      <div className="flex items-center justify-between rounded-ctl border border-line bg-sunken inset-shadow-sunken px-4 py-3">
-        <div className="min-w-0">
-          <div className="text-xs text-muted">현재 폴더</div>
-          <div className="truncate text-sm font-medium">{status?.hasRoot ? status.rootName : '선택된 폴더 없음'}</div>
-          {status?.hasRoot && pathEdit === null && (
-            <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted">
-              <span className="truncate" title={fullPath ?? undefined}>{fullPath ?? '전체 경로 미입력 (나라장터 경로 복사 시 폴더 안쪽 경로만 복사)'}</span>
-              <button type="button" onClick={() => { setPathEdit(fullPath ?? ''); setPathError(null); }} className="shrink-0 cursor-pointer font-medium text-accent underline underline-offset-2 hover:text-ink">
-                {fullPath ? '변경' : '입력'}
-              </button>
-            </div>
+      <div className="flex items-center gap-4 rounded-ctl border border-line bg-sunken inset-shadow-sunken px-4 py-3.5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-ctl bg-btn-pri-wash text-btn-pri-ink">
+            <FolderOpen className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs text-muted">현재 폴더</div>
+            <div className="truncate text-base font-semibold">{status?.hasRoot ? status.rootName : '선택된 폴더 없음'}</div>
+          </div>
+          {status?.hasRoot && perm ? (
+            <StatusBadge status={PERM_STATUS[perm]}>{PERM_LABEL[perm]}</StatusBadge>
+          ) : (
+            <StatusBadge status="idle">미설정</StatusBadge>
           )}
-        </div>
-        {status?.hasRoot && perm ? (
-          <StatusBadge status={PERM_STATUS[perm]}>{PERM_LABEL[perm]}</StatusBadge>
-        ) : (
-          <StatusBadge status="idle">미설정</StatusBadge>
-        )}
       </div>
 
-      {pathEdit !== null && status?.rootName && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted">
-            {isMac ? `Finder에서 '${status.rootName}' 폴더를 ⌥ 누른 채 우클릭, '경로 이름 복사' 후 붙여 넣으세요.` : `탐색기에서 '${status.rootName}' 폴더를 Shift 누른 채 우클릭, '경로로 복사' 후 붙여 넣으세요.`}
-          </p>
-          <input
-            autoFocus value={pathEdit} className={inputClass}
-            placeholder={isMac ? `/Users/이름/Documents/${status.rootName}` : `C:\\Users\\이름\\Documents\\${status.rootName}`}
-            onChange={(e) => { setPathEdit(e.target.value); setPathError(null); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') void savePath(); if (e.key === 'Escape') setPathEdit(null); }}
-          />
-          {pathError && <p className="text-xs text-danger">{pathError}</p>}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setPathEdit(null)}>취소</Button>
-            <Button onClick={() => void savePath()}>저장</Button>
-          </div>
-        </div>
-      )}
-
-      {status && (!status.hasRoot || showGuide) && (
+      {/* 폴더가 없을 때는 처음 안내로 바로 보여 주고, 있을 때는 [고르는 방법] 팝업으로 연다 */}
+      {status && !status.hasRoot && (
         <InlineAlert tone="info">
-          <div className="font-medium">{status.hasRoot ? '폴더 고르는 방법' : '처음 한 번만 폴더를 골라 주세요'}</div>
+          <div className="font-medium">처음 한 번만 폴더를 골라 주세요</div>
           <FolderGuide />
         </InlineAlert>
       )}
@@ -188,20 +142,71 @@ export function StorageFolderCard() {
         </InlineAlert>
       )}
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
+
+      <GuideDialog open={showGuide} onClose={() => setShowGuide(false)} />
     </Card>
   );
 }
 
-/** 저장 폴더 고르는 순서. 폴더가 없을 때는 항상 보이고, 있을 때는 설명 옆 버튼으로 펼친다. */
+const GUIDE_STEPS: ReactNode[] = [
+  <>오른쪽 위 <b>폴더 선택</b>을 누르면 <b>문서</b> 폴더에서 선택 창이 열립니다.</>,
+  <>선택 창 왼쪽 아래 <b>새 폴더</b>를 눌러 <b>비드메이트</b> 폴더를 만듭니다.</>,
+  <>만든 <b>비드메이트</b> 폴더를 고른 채로 <b>선택</b>을 누르고, 이어서 뜨는 접근 허용 창에서 허용합니다.</>,
+];
+const GUIDE_NOTE = '바탕화면, 다운로드 폴더 전체, iCloud나 NAS 동기화 폴더는 피해 주세요. 폴더를 바꾸면 기존 폴더의 파일은 옮겨지지 않습니다.';
+
+/** 저장 폴더 고르는 순서. 폴더가 없을 때 카드 안에 바로 보인다. */
 function FolderGuide() {
   return (
     <>
       <ol className="mt-1 list-decimal space-y-0.5 pl-5">
-        <li>오른쪽 위 <b>폴더 선택</b>을 누르면 <b>문서</b> 폴더에서 선택 창이 열립니다.</li>
-        <li>선택 창 왼쪽 아래 <b>새 폴더</b>를 눌러 <b>비드메이트</b> 폴더를 만듭니다.</li>
-        <li>만든 <b>비드메이트</b> 폴더를 고른 채로 <b>선택</b>을 누르고, 이어서 뜨는 접근 허용 창에서 허용합니다.</li>
+        {GUIDE_STEPS.map((s, i) => <li key={i}>{s}</li>)}
       </ol>
-      <div className="mt-1 text-xs">바탕화면, 다운로드 폴더 전체, iCloud나 NAS 동기화 폴더는 피해 주세요. 폴더를 바꾸면 기존 폴더의 파일은 옮겨지지 않습니다.</div>
+      <div className="mt-1 text-xs">{GUIDE_NOTE}</div>
     </>
+  );
+}
+
+/** 폴더를 이미 고른 뒤 [고르는 방법]으로 여는 팝업. 바깥을 누르거나 Esc로 닫는다 */
+function GuideDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-labelledby="folder-guide-title" className="w-full max-w-md overflow-hidden rounded-card border border-line bg-surface shadow-overlay">
+        <div className="flex items-start gap-3 px-6 pt-6">
+          <span className="grid size-10 shrink-0 place-items-center rounded-ctl bg-btn-pri-wash text-btn-pri-ink">
+            <FolderOpen className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="folder-guide-title" className="text-lg font-semibold text-ink">저장 폴더 고르는 방법</h2>
+            <p className="mt-0.5 text-sm text-muted">처음 한 번만 하면 됩니다.</p>
+          </div>
+          <button type="button" aria-label="닫기" onClick={onClose} className="-mt-1 -mr-2 grid size-8 place-items-center rounded-ctl text-muted hover:bg-sunken hover:text-ink">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+        <ol className="space-y-3 px-6 pt-5">
+          {GUIDE_STEPS.map((s, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-relaxed text-ink">
+              <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-ink">{i + 1}</span>
+              <div className="min-w-0 pt-0.5">{s}</div>
+            </li>
+          ))}
+        </ol>
+        <div className="mx-6 mt-5 rounded-ctl bg-warn-wash px-4 py-3 text-xs leading-relaxed text-ink">{GUIDE_NOTE}</div>
+        <div className="mt-5 flex justify-end border-t border-line px-6 py-4">
+          <Button ref={closeRef} variant="secondary" onClick={onClose}>확인</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

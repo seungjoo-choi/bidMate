@@ -3,8 +3,6 @@ import mascotUrl from '../trackerbot/assets/bidmate-mascot.png?inline';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { PanelController } from './controller';
 import type { HandoffView } from '../handoff-view';
-import { checkRootPath, joinRootPath, ROOT_PATH_KEY, ROOT_PATH_SKIP_KEY, type StoredRootPath } from '../../core/model/root-path';
-import { send } from '../../messaging/bus';
 import { panelView, type PanelView } from './panel-view';
 import { createProgressCard, PROGRESS_TRANSIT_MS, type ProgressCardCallbacks } from '../progress-card/card';
 import type { ProgressPanelView } from '../progress-card/types';
@@ -99,85 +97,21 @@ function HandoffLine({ h, ctl, inset = false }: { h: HandoffView; ctl: PanelCont
   return inset ? <Row>{content}</Row> : <div className="mt-3 flex items-center gap-2 border-t border-slate-200 pt-3">{content}</div>;
 }
 
-const IS_MAC = /Mac/i.test(navigator.userAgent);
-
-/**
- * 저장 경로 줄. 실제 경로를 알면 전체 경로를 복사하고, 모르면 처음 한 번만 물어본다.
- * 건너뛰면 다시 묻지 않고 폴더 안쪽 경로만 복사한다(대시보드 저장 폴더 카드에서 나중에 넣을 수 있다).
- */
-function FolderRow({ folder, onAsking }: { folder: string; onAsking: (v: boolean) => void }) {
-  const [info, setInfo] = useState<{ rootName?: string; stored?: StoredRootPath; skip: boolean } | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [input, setInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'full' | 'rel' | null>(null);
-  useEffect(() => {
-    // 누르는 순간 바로 복사되도록 미리 읽어 둔다(클립보드는 클릭 직후에만 쓸 수 있다)
-    void Promise.all([
-      send('fs/status', undefined).then((s) => s.rootName, () => undefined),
-      chrome.storage.local.get([ROOT_PATH_KEY, ROOT_PATH_SKIP_KEY]).catch(() => ({} as Record<string, unknown>)),
-    ]).then(([rootName, r]) => setInfo({ rootName, stored: r[ROOT_PATH_KEY] as StoredRootPath | undefined, skip: r[ROOT_PATH_SKIP_KEY] === true }));
-  }, []);
-  const ask = (v: boolean) => { setAsking(v); onAsking(v); };
-  const write = (text: string, kind: 'full' | 'rel') => void navigator.clipboard?.writeText(text).then(() => setCopied(kind)).catch(() => undefined);
-  const rootName = info?.rootName;
-  const full = rootName && info?.stored?.rootName === rootName ? joinRootPath(info.stored.path, folder) : null;
-  const copy = () => {
-    if (full) write(full, 'full');
-    else if (rootName && !info?.skip) { setError(null); ask(true); }
-    else write(folder, 'rel');
-  };
-  const save = () => {
-    if (!rootName) return;
-    const r = checkRootPath(input, rootName);
-    if (!r.ok) { setError(r.reason); return; }
-    const stored = { rootName, path: r.path };
-    void chrome.storage.local.set({ [ROOT_PATH_KEY]: stored }).catch(() => undefined);
-    setInfo({ ...info, rootName, stored, skip: false });
-    ask(false);
-    write(joinRootPath(r.path, folder), 'full');
-  };
-  const skip = () => {
-    void chrome.storage.local.set({ [ROOT_PATH_SKIP_KEY]: true }).catch(() => undefined);
-    setInfo({ ...info, skip: true });
-    ask(false);
-    write(folder, 'rel');
-  };
-
-  if (asking) {
-    return (
-      <div className="px-3 py-2.5 text-xs">
-        <div className="font-medium text-slate-700">전체 경로로 복사하려면 저장 폴더 위치를 한 번만 알려 주세요</div>
-        <div className="mt-0.5 text-slate-500">
-          {IS_MAC ? `Finder에서 '${rootName}' 폴더를 ⌥ 누른 채 우클릭, '경로 이름 복사'` : `탐색기에서 '${rootName}' 폴더를 Shift 누른 채 우클릭, '경로로 복사'`}
-        </div>
-        <input
-          autoFocus value={input} onChange={(e) => { setInput(e.target.value); setError(null); }}
-          // 사이트의 단축키 처리로 새지 않게 막는다
-          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') ask(false); }}
-          placeholder={IS_MAC ? `/Users/이름/Documents/${rootName}` : `C:\\Users\\이름\\Documents\\${rootName}`}
-          className="mt-2 h-8 w-full rounded-lg border border-slate-200 bg-surface px-2.5 text-xs text-slate-700 outline-none placeholder:text-slate-500 focus:border-blue-600"
-        />
-        {error && <div className="mt-1 text-red-600">{error}</div>}
-        <div className="mt-2 flex justify-end gap-1.5">
-          <Btn onClick={skip}>건너뛰기</Btn>
-          <Btn tone="primary" onClick={save}>저장하고 복사</Btn>
-        </div>
-      </div>
-    );
-  }
+/** 저장 경로 줄. 저장 폴더 안쪽 경로를 복사한다(대시보드의 경로 복사와 같다) */
+function FolderRow({ folder }: { folder: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => void navigator.clipboard?.writeText(folder).then(() => setCopied(true)).catch(() => undefined);
   return (
     <Row>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-slate-500" title={full ?? folder}>{folder}</div>
-        {copied === 'full' && <div className="text-green-700">{IS_MAC ? 'Finder에서 ⌘⇧G 누르고 붙여 넣으면 바로 열립니다' : '탐색기 주소창에 붙여 넣으면 바로 열립니다'}</div>}
+        <div className="truncate text-slate-500" title={folder}>{folder}</div>
       </div>
       <Btn tone="outline" onClick={copy}>{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? '복사됨' : '경로 복사'}</Btn>
     </Row>
   );
 }
 
-function Done({ view, ctl, onAsking }: { view: Extract<PanelView, { kind: 'completed' | 'partial' }>; ctl: PanelController; onAsking: (v: boolean) => void }) {
+function Done({ view, ctl }: { view: Extract<PanelView, { kind: 'completed' | 'partial' }>; ctl: PanelController }) {
   const ok = view.kind === 'completed';
   const Icon = ok ? CheckCircle2 : AlertTriangle;
   // 수집 완료 안내(edit/ask)는 아래 [상세]/[메일 작성] 버튼과 겹쳐 줄을 숨긴다
@@ -214,7 +148,7 @@ function Done({ view, ctl, onAsking }: { view: Extract<PanelView, { kind: 'compl
               {view.reviewNoticeId && <Btn tone="outline" onClick={() => ctl.openUi('review', view.reviewNoticeId)}>검수</Btn>}
             </Row>
           )}
-          {view.folder && <FolderRow folder={view.folder} onAsking={onAsking} />}
+          {view.folder && <FolderRow folder={view.folder} />}
           {handoff && <HandoffLine h={handoff} ctl={ctl} inset />}
         </Inset>
       )}
@@ -258,8 +192,6 @@ export function PanelApp({ controller: ctl }: { controller: PanelController }) {
   const [minimized, setMinimized] = useState(false);
   const [hover, setHover] = useState(false);
   const [settling, setSettling] = useState(false);
-  const [asking, setAsking] = useState(false);
-  useEffect(() => { setAsking(false); }, [st.job?.id]);
   const [folded, setFolded] = useFolded(st.job);
   const view = panelView(st.job, st.lookup, { title: st.title, current: st.notice, compose: st.compose });
   // 진행 -> 완료 전환: 같은 잡이면 진행 카드를 잠깐 유지해 도착/실패 연출을 보인다(렌더 중 판정해야 카드가 다시 만들어지지 않는다)
@@ -325,13 +257,13 @@ export function PanelApp({ controller: ctl }: { controller: PanelController }) {
     if (settling) return;
     const foreignDone = view.kind !== 'idle' && view.kind !== 'progress' && view.foreign;
     if (!foreignDone && view.kind !== 'completed') return;
-    // 마우스가 위에 있거나 경로를 입력받는 중이면 접지 않는다
-    if ((hover || asking) && !foreignDone) return;
+    // 마우스가 위에 있으면 접지 않는다
+    if (hover && !foreignDone) return;
     // 자동 메일 작성이 대기/진행 중이면 접지 않고, 종결된 뒤에 적용한다.
     if (!foreignDone && (handoffKind === 'queued' || handoffKind === 'composing')) return;
     const t = setTimeout(() => ctl.dismissJob(), foreignDone ? FOREIGN_DONE_MS : AUTO_COLLAPSE_MS);
     return () => clearTimeout(t);
-  }, [view.kind, hover, asking, ctl, st.job?.id, handoffKind, settling]);
+  }, [view.kind, hover, ctl, st.job?.id, handoffKind, settling]);
 
   // 새 잡이 시작되면 최소화를 풀어 준다.
   useEffect(() => { setMinimized(false); }, [st.job?.id]);
@@ -474,7 +406,7 @@ export function PanelApp({ controller: ctl }: { controller: PanelController }) {
     // 진행 분기와 같은 key·같은 자리여야 카드 인스턴스가 유지돼 arrive/fail 연출이 재생된다
     body = <ProgressCardMount key="progress-card" view={cardView} on={cardOn} />;
   } else if (view.kind === 'completed' || view.kind === 'partial') {
-    body = <Card key={view.kind}><Done view={view} ctl={ctl} onAsking={setAsking} /></Card>;
+    body = <Card key={view.kind}><Done view={view} ctl={ctl} /></Card>;
   } else {
     body = (
       <Card key="error">
