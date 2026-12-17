@@ -188,6 +188,13 @@ describe('fetchEvalRaw 실패 정보(endpoint·httpStatus·g2bMsg)', () => {
     expect(r).toEqual({ ok: false, error: expect.objectContaining({ code: 'EVAL_API_ERROR', step: 1, httpStatus: 422, endpoint: EVAL_ENDPOINTS.open.path, g2bMsg: '검증 오류' }) });
   });
 
+  it('기본정보 실패 경고는 저장되므로 나라장터 ErrorMsg 없이 코드만 남긴다', async () => {
+    const f = fakeFetch({ ...happy(), [P.base]: () => ({ status: 500, body: { ErrorCode: 7, ErrorMsg: '홍길동 오류' } }) });
+    const r = await fetchEvalRaw(REF, { fetch: f.fn });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.warnings).toEqual(['평가 기본정보를 가져오지 못했습니다(EVAL_API_ERROR).']);
+  });
+
   it('HTTP 403 → EVAL_NOT_LOGGED_IN + httpStatus 403 + endpoint', async () => {
     const f = fakeFetch({ ...happy(), [P.open]: () => ({ status: 403, body: 'denied' }) });
     const r = await fetchEvalRaw(REF, { fetch: f.fn });

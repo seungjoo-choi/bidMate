@@ -95,7 +95,8 @@ export async function fetchEvalRaw(ref: { noticeNo: string; round?: string }, ct
     try { base = await call('base', EVAL_BODIES.base(evlNo)); }
     catch (e) {
       if (e instanceof StepError && (e.code === 'EVAL_NOT_LOGGED_IN' || e.code === 'EVAL_CANCELLED')) throw e;
-      warnings.push(`평가 기본정보를 가져오지 못했습니다(${e instanceof Error ? e.message : String(e)}).`);
+      // 경고는 평가 기록에 저장되므로 나라장터 응답 문구 없이 코드만 남긴다
+      warnings.push(`평가 기본정보를 가져오지 못했습니다(${e instanceof StepError ? e.code : 'INTERNAL'}).`);
     }
     const targets = await call('targets', EVAL_BODIES.targets(evlNo));
     const members = await call('members', EVAL_BODIES.members(evlNo));

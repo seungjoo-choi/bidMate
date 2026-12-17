@@ -6,6 +6,7 @@ vi.mock('../../src/background/g2b-failures', () => ({ recordG2bFailure: vi.fn() 
 
 import { fetchEvalViaTab, registerEvalCollector, setEvalCollectorDeps } from '../../src/background/eval-collector';
 import { recordG2bFailure } from '../../src/background/g2b-failures';
+import { EVAL_ENDPOINTS } from '../../src/adapters/g2b/eval-api';
 import { BusError, listen } from '../../src/messaging/bus';
 
 const RUNTIME = 'ext-id';
@@ -238,9 +239,29 @@ describe('eval-collector', () => {
       await handler('eval/collect')({ ref: REF }, EXT).catch(() => undefined);
       expect(recordG2bFailure).toHaveBeenCalledTimes(1);
       expect(recordG2bFailure).toHaveBeenCalledWith(expect.objectContaining({
-        flow: 'eval', stage: 'fetch', code: 'EVAL_API_ERROR', message: 'HTTP 422: x', step: 1, httpStatus: 422, endpoint: '/ep', g2bMsg: 'x',
+        flow: 'eval', stage: 'fetch', code: 'EVAL_API_ERROR', message: '나라장터 API 오류 응답', step: 1, httpStatus: 422,
         tab: 'reused', trigger: 'dashboard', noticeNo: REF.noticeNo, round: '000',
       }));
+    });
+
+    it('나라장터 응답 문구·예외 원문·모르는 엔드포인트는 기록하지 않고, 형식 밖 코드는 INTERNAL로 남긴다', async () => {
+      setup({ existing: [{ id: 3 }], send: () => new BusError('EVAL_API_ERROR', '[단계 4] 홍길동 응답 원문', undefined, { step: 4, endpoint: '/x?name=홍길동', g2bMsg: '홍길동' }) });
+      await handler('eval/collect')({ ref: REF }, EXT).catch(() => undefined);
+      const rec = vi.mocked(recordG2bFailure).mock.calls.at(-1)![0];
+      expect(JSON.stringify(rec)).not.toContain('홍길동');
+      expect(rec).not.toHaveProperty('g2bMsg');
+      expect(rec).not.toHaveProperty('endpoint');
+      expect(rec).toMatchObject({ code: 'EVAL_API_ERROR', message: '나라장터 API 오류 응답', step: 4 });
+
+      vi.mocked(recordG2bFailure).mockClear();
+      setup({ existing: [{ id: 3 }], send: () => new BusError('EVAL_API_ERROR', '[단계 4] x', undefined, { step: 4, endpoint: EVAL_ENDPOINTS.members.path }) });
+      await handler('eval/collect')({ ref: REF }, EXT).catch(() => undefined);
+      expect(vi.mocked(recordG2bFailure).mock.calls.at(-1)![0]).toMatchObject({ endpoint: EVAL_ENDPOINTS.members.path });
+
+      vi.mocked(recordG2bFailure).mockClear();
+      setup({ existing: [{ id: 3 }], send: () => Object.assign(new Error('홍길동'), { code: 'bad code 홍길동' }) });
+      await handler('eval/collect')({ ref: REF }, EXT).catch(() => undefined);
+      expect(vi.mocked(recordG2bFailure).mock.calls.at(-1)![0]).toMatchObject({ code: 'INTERNAL', message: '내부 오류' });
     });
 
     it('새로고침 뒤 성공이면 기록하지 않는다', async () => {
@@ -286,7 +307,7 @@ describe('eval-collector', () => {
       m.toOffscreen.mockRejectedValue(new BusError('OFFSCREEN_ERROR', '저장 실패'));
       await expect(handler('eval/collect')({ ref: REF }, EXT)).rejects.toMatchObject({ code: 'OFFSCREEN_ERROR' });
       expect(recordG2bFailure).toHaveBeenCalledTimes(1);
-      expect(recordG2bFailure).toHaveBeenCalledWith({ flow: 'eval', stage: 'save', code: 'OFFSCREEN_ERROR', message: '저장 실패', noticeNo: REF.noticeNo, round: '000', trigger: 'dashboard' });
+      expect(recordG2bFailure).toHaveBeenCalledWith({ flow: 'eval', stage: 'save', code: 'OFFSCREEN_ERROR', message: '저장 처리 실패', noticeNo: REF.noticeNo, round: '000', trigger: 'dashboard' });
     });
 
     it('g2b 발신 collect는 trigger panel, tab own', async () => {

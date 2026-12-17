@@ -2,6 +2,8 @@ import { BusError, listen, send, sendToTab } from '../messaging/bus';
 import type { EvalCollectResult, EvalProbeResult, EvalRef, MsgType, PayloadOf, ResponseOf } from '../messaging/protocol';
 import { EVAL_FETCH_WAIT_MS, EVAL_REUSE_PROBE_MS, EVAL_SAVE_WAIT_MS, EVAL_RETRY_MAX_MS, EVAL_RETRY_MS, EVAL_TAB_LOAD_WAIT_MS } from '../core/evaluation/limits';
 import type { G2bFailureInput, G2bTabPath } from '../core/diagnostics/g2b-failure';
+import { evalFailureCode, evalFailureText } from '../core/evaluation/error-text';
+import { EVAL_ENDPOINTS } from '../adapters/g2b/eval-api';
 import { waitComplete } from './compose-relay';
 import { recordG2bFailure } from './g2b-failures';
 import { assertExtensionSender, senderKind } from './job-coordinator';
@@ -208,21 +210,21 @@ function splitStep(message: string): { step?: number; message: string } {
 }
 
 const TAB_STAGE_CODES = new Set(['EVAL_TAB_FAILED', 'EVAL_TAB_TIMEOUT', 'EVAL_CS_UNREACHABLE']);
+const KNOWN_ENDPOINTS: ReadonlySet<string> = new Set(Object.values(EVAL_ENDPOINTS).map((ep) => ep.path));
 
+/** 실패 기록은 코드·고정 문구·우리 엔드포인트·숫자만 남긴다. 나라장터 ErrorMsg(g2bMsg)와 예외 원문은 버린다. */
 function evalFailureOf(e: unknown, ref: { noticeNo: string; round: string }, meta: FetchMeta, ms: number, trigger?: string): G2bFailureInput {
-  const rawCode = (e as { code?: unknown })?.code;
-  const code = typeof rawCode === 'string' ? rawCode : 'INTERNAL';
+  const code = evalFailureCode((e as { code?: unknown })?.code);
   const rawDetail = (e as { detail?: unknown })?.detail;
   const detail: Record<string, unknown> = rawDetail && typeof rawDetail === 'object' ? (rawDetail as Record<string, unknown>) : {};
-  const { step: prefixStep, message } = splitStep(e instanceof Error ? e.message : String(e));
+  const { step: prefixStep } = splitStep(e instanceof Error ? e.message : String(e));
   const step = typeof detail.step === 'number' ? detail.step : prefixStep;
   return {
-    flow: 'eval', stage: TAB_STAGE_CODES.has(code) ? 'tab' : 'fetch', code, message,
+    flow: 'eval', stage: TAB_STAGE_CODES.has(code) ? 'tab' : 'fetch', code, message: evalFailureText(code),
     noticeNo: ref.noticeNo, round: ref.round, ms,
     ...(step !== undefined ? { step } : {}),
-    ...(typeof detail.endpoint === 'string' ? { endpoint: detail.endpoint } : {}),
+    ...(typeof detail.endpoint === 'string' && KNOWN_ENDPOINTS.has(detail.endpoint) ? { endpoint: detail.endpoint } : {}),
     ...(typeof detail.httpStatus === 'number' ? { httpStatus: detail.httpStatus } : {}),
-    ...(typeof detail.g2bMsg === 'string' ? { g2bMsg: detail.g2bMsg } : {}),
     ...(meta.tab ? { tab: meta.tab } : {}),
     ...(trigger ? { trigger } : {}),
   };
@@ -266,11 +268,8 @@ async function collect(sender: Sender, p: { ref: EvalRef }): Promise<EvalCollect
   try {
     return await d.toOffscreen('eval/save', { ref, raw: fetched.raw, ...(serviceKey ? { serviceKey } : {}), ...(fetched.warnings.length > 0 ? { fetchWarnings: fetched.warnings } : {}) }, EVAL_SAVE_WAIT_MS);
   } catch (e) {
-    const code = (e as { code?: unknown })?.code;
-    void recordG2bFailure({
-      flow: 'eval', stage: 'save', code: typeof code === 'string' ? code : 'INTERNAL',
-      message: e instanceof Error ? e.message : String(e), noticeNo: ref.noticeNo, round: ref.round, trigger,
-    });
+    const code = evalFailureCode((e as { code?: unknown })?.code);
+    void recordG2bFailure({ flow: 'eval', stage: 'save', code, message: evalFailureText(code), noticeNo: ref.noticeNo, round: ref.round, trigger });
     throw e;
   }
 }
