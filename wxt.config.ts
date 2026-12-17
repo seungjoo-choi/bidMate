@@ -18,7 +18,8 @@ export default defineConfig({
   manifest: {
     name: '비드메이트',
     description: '입찰 공고 수집·정리·메일 작성 보조',
-    permissions: ['storage', 'scripting', 'offscreen', 'sidePanel', 'tabs', 'downloads', 'unlimitedStorage', 'alarms', 'notifications'],
+    // downloads는 사이드패널 화면 진단 파일 저장에만 쓴다. 스토어 빌드는 그 도구를 빼고 권한도 뺀다
+    permissions: ['storage', 'scripting', 'offscreen', 'sidePanel', 'tabs', ...(STORE_BUILD ? [] : ['downloads']), 'unlimitedStorage', 'alarms', 'notifications'],
     // debugger는 Chrome이 선택 권한으로 허용하지 않아 뺐다(네이버웍스 입력 2차 수단이 필요해지면 그때 결정).
     optional_permissions: ['clipboardRead'],
     host_permissions: ['https://apis.data.go.kr/*', 'https://www.g2b.go.kr/*'],

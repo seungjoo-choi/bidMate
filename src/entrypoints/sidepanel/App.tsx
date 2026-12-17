@@ -16,6 +16,7 @@ import { useJobs } from '../../ui/hooks/useJobs';
 import { useSettings } from '../../ui/hooks/useSettings';
 import { buildAiCards, latestRun, quickView } from '../../ui/review/ai-view';
 import { aiButtonView } from './ai-button';
+import { PAGE_PROBE_ENABLED } from '../../core/build-flags';
 import { DiagnosticsSection } from './DiagnosticsSection';
 import { HistoryCard } from './HistoryCard';
 import { historyView } from './history-view';
@@ -384,7 +385,7 @@ export function App() {
           <HistoryCard view={hist} open={logOpen ?? hist.defaultOpen} onToggle={() => setLogOpen(!(logOpen ?? hist.defaultOpen))} onSelectAttempt={setAttemptSel} />
         )}
 
-        <DiagnosticsSection tab={tab} />
+        {PAGE_PROBE_ENABLED && <DiagnosticsSection tab={tab} />}
       </div>
     </div>
   );

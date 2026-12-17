@@ -3,3 +3,6 @@
  * 값은 wxt.config.ts가 빌드 때 상수로 심는다. 사내 빌드와 테스트(값 없음)는 켜짐.
  */
 export const EVAL_SCORES_ENABLED: boolean = import.meta.env.WXT_STORE_BUILD !== '1';
+
+/** 사이드패널 화면 진단(페이지 구조를 파일로 내려받는 개발자 도구). 스토어 빌드는 downloads 권한을 빼므로 함께 뺀다. */
+export const PAGE_PROBE_ENABLED: boolean = import.meta.env.WXT_STORE_BUILD !== '1';
